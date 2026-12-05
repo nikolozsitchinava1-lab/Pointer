@@ -1,0 +1,6 @@
+{
+  "name": "AirPointer Studio",
+  "description": "Python, OpenCV, and MediaPipe hand gesture mouse controller for Mac and Windows-to-Mac setups with live calibration and source export.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
