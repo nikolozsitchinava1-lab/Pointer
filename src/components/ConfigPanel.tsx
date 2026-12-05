@@ -60,7 +60,7 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ config, onChange }) =>
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Python CONFIG Settings</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Changes update the sandbox and exported Python script immediately.
+            Changes update the sandbox and exported Windows script immediately.
           </p>
         </div>
         <button
@@ -73,63 +73,8 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ config, onChange }) =>
         </button>
       </div>
 
-      {/* Target Mode */}
-      <div className="space-y-3">
-        <span className="block text-xs font-semibold text-slate-900">Target Architecture</span>
-        <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() => update('TARGET_MODE', 'local')}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              config.TARGET_MODE === 'local'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Local Machine
-          </button>
-          <button
-            type="button"
-            onClick={() => update('TARGET_MODE', 'remote_mac')}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              config.TARGET_MODE === 'remote_mac'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Windows → Mac
-          </button>
-        </div>
-
-        {config.TARGET_MODE === 'remote_mac' && (
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <div className="col-span-2">
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                Mac IP (REMOTE_MAC_HOST)
-              </label>
-              <input
-                type="text"
-                value={config.REMOTE_MAC_HOST}
-                onChange={(e) => update('REMOTE_MAC_HOST', e.target.value)}
-                placeholder="192.168.1.50"
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Port</label>
-              <input
-                type="number"
-                value={config.REMOTE_MAC_PORT}
-                onChange={(e) => update('REMOTE_MAC_PORT', Number(e.target.value) || 5055)}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Cursor & Comfort Zone */}
-      <div className="space-y-4 border-t border-slate-100 pt-4">
+      {/* Comfort Zone & Smoothing */}
+      <div className="space-y-4">
         <span className="block text-xs font-semibold text-slate-900">Comfort Zone & Smoothing</span>
 
         <SliderRow
@@ -241,8 +186,10 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ config, onChange }) =>
         />
       </div>
 
-      {/* Toggles */}
+      {/* Windows & Camera Toggles */}
       <div className="space-y-2.5 border-t border-slate-100 pt-4 text-xs">
+        <span className="block text-xs font-semibold text-slate-900 mb-1">Windows Camera & Input</span>
+
         <label className="flex items-center justify-between cursor-pointer">
           <span className="text-slate-700">Mirror camera horizontally</span>
           <input
@@ -254,11 +201,31 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ config, onChange }) =>
         </label>
 
         <label className="flex items-center justify-between cursor-pointer">
-          <span className="text-slate-700">macOS Natural Scroll direction</span>
+          <span className="text-slate-700">Fast DirectShow webcam (CAP_DSHOW)</span>
           <input
             type="checkbox"
-            checked={config.NATURAL_SCROLL}
-            onChange={(e) => update('NATURAL_SCROLL', e.target.checked)}
+            checked={config.USE_DSHOW_ON_WINDOWS}
+            onChange={(e) => update('USE_DSHOW_ON_WINDOWS', e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+          />
+        </label>
+
+        <label className="flex items-center justify-between cursor-pointer">
+          <span className="text-slate-700">Native Win32 DPI-aware mouse backend</span>
+          <input
+            type="checkbox"
+            checked={config.USE_WIN32_BACKEND}
+            onChange={(e) => update('USE_WIN32_BACKEND', e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+          />
+        </label>
+
+        <label className="flex items-center justify-between cursor-pointer">
+          <span className="text-slate-700">Invert scroll direction</span>
+          <input
+            type="checkbox"
+            checked={config.INVERT_SCROLL}
+            onChange={(e) => update('INVERT_SCROLL', e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 accent-slate-900"
           />
         </label>
@@ -269,16 +236,6 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ config, onChange }) =>
             type="checkbox"
             checked={config.SHOW_PREVIEW}
             onChange={(e) => update('SHOW_PREVIEW', e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 accent-slate-900"
-          />
-        </label>
-
-        <label className="flex items-center justify-between cursor-pointer">
-          <span className="text-slate-700">Use native Quartz on macOS</span>
-          <input
-            type="checkbox"
-            checked={config.USE_QUARTZ_ON_MAC}
-            onChange={(e) => update('USE_QUARTZ_ON_MAC', e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 accent-slate-900"
           />
         </label>

@@ -13,10 +13,8 @@ function pyNum(val: number, decimals = 2): string {
  */
 export function applyConfigToPython(template: string, cfg: GestureConfig): string {
   const replacements: Array<[string, string]> = [
-    ['"TARGET_MODE"', `"${cfg.TARGET_MODE}"`],
-    ['"REMOTE_MAC_HOST"', `"${cfg.REMOTE_MAC_HOST.replace(/"/g, '')}"`],
-    ['"REMOTE_MAC_PORT"', String(Math.round(cfg.REMOTE_MAC_PORT))],
     ['"CAMERA_INDEX"', String(Math.round(cfg.CAMERA_INDEX))],
+    ['"USE_DSHOW_ON_WINDOWS"', pyBool(cfg.USE_DSHOW_ON_WINDOWS)],
     ['"MIRROR_CAMERA"', pyBool(cfg.MIRROR_CAMERA)],
     ['"SHOW_PREVIEW"', pyBool(cfg.SHOW_PREVIEW)],
     ['"PREVIEW_WIDTH"', String(Math.round(cfg.PREVIEW_WIDTH))],
@@ -31,9 +29,9 @@ export function applyConfigToPython(template: string, cfg: GestureConfig): strin
     ['"PINCH_HOLD_SECONDS"', pyNum(cfg.PINCH_HOLD_SECONDS, 2)],
     ['"CLICK_COOLDOWN_SECONDS"', pyNum(cfg.CLICK_COOLDOWN_SECONDS, 2)],
     ['"SCROLL_SENSITIVITY"', pyNum(cfg.SCROLL_SENSITIVITY, 1)],
-    ['"NATURAL_SCROLL"', pyBool(cfg.NATURAL_SCROLL)],
+    ['"INVERT_SCROLL"', pyBool(cfg.INVERT_SCROLL)],
     ['"FIST_HOLD_SECONDS"', pyNum(cfg.FIST_HOLD_SECONDS, 2)],
-    ['"USE_QUARTZ_ON_MAC"', pyBool(cfg.USE_QUARTZ_ON_MAC)],
+    ['"USE_WIN32_BACKEND"', pyBool(cfg.USE_WIN32_BACKEND)],
   ];
 
   let result = template;

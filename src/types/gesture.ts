@@ -1,5 +1,3 @@
-export type TargetMode = 'local' | 'remote_mac';
-
 export type GestureKind =
   | 'move'
   | 'left_click'
@@ -9,10 +7,8 @@ export type GestureKind =
   | 'fist';
 
 export interface GestureConfig {
-  TARGET_MODE: TargetMode;
-  REMOTE_MAC_HOST: string;
-  REMOTE_MAC_PORT: number;
   CAMERA_INDEX: number;
+  USE_DSHOW_ON_WINDOWS: boolean;
   MIRROR_CAMERA: boolean;
   SHOW_PREVIEW: boolean;
   PREVIEW_WIDTH: number;
@@ -27,16 +23,14 @@ export interface GestureConfig {
   PINCH_HOLD_SECONDS: number;
   CLICK_COOLDOWN_SECONDS: number;
   SCROLL_SENSITIVITY: number;
-  NATURAL_SCROLL: boolean;
+  INVERT_SCROLL: boolean;
   FIST_HOLD_SECONDS: number;
-  USE_QUARTZ_ON_MAC: boolean;
+  USE_WIN32_BACKEND: boolean;
 }
 
 export const DEFAULT_CONFIG: GestureConfig = {
-  TARGET_MODE: 'local',
-  REMOTE_MAC_HOST: '192.168.1.50',
-  REMOTE_MAC_PORT: 5055,
   CAMERA_INDEX: 0,
+  USE_DSHOW_ON_WINDOWS: true,
   MIRROR_CAMERA: true,
   SHOW_PREVIEW: true,
   PREVIEW_WIDTH: 520,
@@ -51,9 +45,9 @@ export const DEFAULT_CONFIG: GestureConfig = {
   PINCH_HOLD_SECONDS: 0.26,
   CLICK_COOLDOWN_SECONDS: 0.4,
   SCROLL_SENSITIVITY: 28,
-  NATURAL_SCROLL: true,
+  INVERT_SCROLL: false,
   FIST_HOLD_SECONDS: 0.55,
-  USE_QUARTZ_ON_MAC: true,
+  USE_WIN32_BACKEND: true,
 };
 
 export interface GestureSpec {

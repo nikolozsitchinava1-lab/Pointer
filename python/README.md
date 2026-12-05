@@ -1,10 +1,12 @@
-# Hand Gesture Mac Controller
+# Windows Hand Gesture Mouse Controller
 
-Control your Mac cursor using hand gestures from a built-in webcam powered by **Python 3**, **OpenCV**, **MediaPipe Hands**, and **PyAutoGUI / Quartz**.
+Control your Windows 10 or Windows 11 PC using hand gestures from your built-in webcam, powered by **Python 3**, **OpenCV**, **MediaPipe Hands**, and **Win32 / PyAutoGUI**.
 
-Supports **two workflows**:
-1. **Mac Standalone (`TARGET_MODE = "local"`)** — Run directly on your Mac using your MacBook's built-in webcam.
-2. **Windows-to-Mac Bridge (`TARGET_MODE = "remote_mac"`)** — Run the webcam app on a Windows laptop/PC and stream low-latency gestures over Wi-Fi to your Mac.
+## Features Built for Windows
+- **Fast webcam startup**: Uses Windows DirectShow (`cv2.CAP_DSHOW`) so built-in laptop cameras open immediately.
+- **High-DPI aware**: Calls `SetProcessDpiAwareness(2)` so cursor mapping stays accurate on 125%, 150%, and 200% Windows display scaling.
+- **Smooth cursor tracking**: Velocity-adaptive smoothing removes jitter when aiming at small buttons while staying responsive on wide sweeps.
+- **Comfortable center active zone**: Maps a center rectangle of the camera frame to your full screen so you never have to stretch your arm.
 
 ---
 
@@ -12,8 +14,8 @@ Supports **two workflows**:
 
 | Gesture | Action |
 | :--- | :--- |
-| **Index finger up, move** | Moves cursor smoothly within the center comfort zone |
-| **Quick pinch (Thumb + Index)** | Left click (with cooldown to avoid double-triggers) |
+| **Index finger up, move** | Moves cursor smoothly inside the center zone |
+| **Quick pinch (Thumb + Index)** | Left click (with cooldown to prevent double-clicks) |
 | **Pinch & hold (Thumb + Index)** | Click and drag; release pinch to drop |
 | **Pinch (Thumb + Middle)** | Right click |
 | **Two fingers up, move up/down** | Vertical scroll |
@@ -22,66 +24,39 @@ Supports **two workflows**:
 
 ---
 
-## Option A: Run Directly on Your Mac
+## Setup & Run on Windows
 
 ### 1. Prerequisites
-- **Python 3.9 – 3.12** (MediaPipe prebuilt wheels work cleanly on 3.9–3.12).
-- Terminal permissions on macOS:
-  - **System Settings -> Privacy & Security -> Camera**: Enable Terminal / iTerm / VS Code.
-  - **System Settings -> Privacy & Security -> Accessibility**: Enable Terminal / iTerm / VS Code (required for mouse movement & clicks).
+- **Windows 10 or Windows 11** with a built-in or USB webcam.
+- **Python 3.9 – 3.12** installed from [python.org](https://www.python.org/downloads/windows/) (check **"Add python.exe to PATH"** during installation; MediaPipe provides prebuilt wheels for Python 3.9–3.12).
+- Ensure webcam access is enabled in **Windows Settings -> Privacy & security -> Camera**.
 
-### 2. Install & Run
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python gesture_control.py
-```
+### 2. Quick Launch (Double-Click)
+Double-click **`run_windows.bat`** in this folder. It automatically creates a virtual environment, installs `requirements.txt`, and starts `gesture_control.py`.
 
----
-
-## Option B: Run on Windows to Control Your Mac
-
-### Step 1 — Start the Receiver on Your Mac
-On your Mac:
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install pyautogui pyobjc-framework-Quartz
-python mac_receiver.py
-```
-The terminal will print your Mac's local IP address (for example `192.168.1.50`). Make sure Terminal has **Accessibility** permission on the Mac.
-
-### Step 2 — Run the Webcam App on Windows
-On your Windows PC (PowerShell or Command Prompt):
+### 3. Manual PowerShell / Command Prompt Setup
 ```powershell
 py -3.11 -m venv venv
 .\venv\Scripts\activate
 pip install -r requirements.txt
-```
-Open `gesture_control.py` and set in the `CONFIG` section at the top:
-```python
-"TARGET_MODE": "remote_mac",
-"REMOTE_MAC_HOST": "192.168.1.50",  # IP printed by mac_receiver.py
-```
-Then run:
-```powershell
 python gesture_control.py
 ```
 
-### Optional: Package as a Windows `.exe`
+### 4. Optional: Build a Standalone `.exe`
+Run **`build_exe.bat`** or run:
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --name GestureMacControl gesture_control.py
+pyinstaller --onefile --name GestureMouseControl gesture_control.py
 ```
-Your standalone executable will be generated in `dist\GestureMacControl.exe`.
+Your standalone Windows executable will be created at `dist\GestureMouseControl.exe`.
 
 ---
 
 ## Tuning Settings (`CONFIG` at top of `gesture_control.py`)
 
-- `FRAME_MARGIN_X` / `FRAME_MARGIN_Y_TOP` / `FRAME_MARGIN_Y_BOTTOM`: Shrinks or expands the active box in the center of the camera frame mapped to your full screen.
-- `SMOOTHING_MIN` / `SMOOTHING_MAX`: Adjusts cursor stabilization (`0.15–0.25` reduces jitter when aiming; higher values feel snappier).
-- `SENSITIVITY`: Scales cursor reach speed (`1.0` = exact box mapping, `> 1.0` = faster reach).
-- `PINCH_THRESHOLD`: Ratio relative to palm size (`0.28` requires a tighter pinch, `0.38` triggers earlier).
-- `CLICK_COOLDOWN_SECONDS`: Prevents accidental double-clicks (`0.40s` default).
+- `FRAME_MARGIN_X` / `FRAME_MARGIN_Y_TOP` / `FRAME_MARGIN_Y_BOTTOM`: Adjusts the center comfort box mapped to your full screen.
+- `SMOOTHING_MIN` / `SMOOTHING_MAX`: Adjusts cursor smoothing (`0.15–0.22` for steady aiming; higher for faster response).
+- `SENSITIVITY`: Multiplies cursor reach (`1.0` = exact box mapping, `> 1.0` = faster corner reach).
+- `PINCH_THRESHOLD`: Pinch ratio relative to palm size (`0.28` = tighter pinch, `0.38` = easier pinch).
+- `CLICK_COOLDOWN_SECONDS`: Prevents accidental double clicks (`0.40s` default).
+- `USE_DSHOW_ON_WINDOWS`: Set `False` if your webcam driver prefers Windows Media Foundation over DirectShow.

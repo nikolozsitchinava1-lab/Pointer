@@ -1,22 +1,24 @@
 """
-Hand Gesture Mac / Desktop Mouse Controller
------------------------------------------
-Tracks hand landmarks from your built-in webcam using OpenCV + MediaPipe Hands
-and translates natural hand gestures into smooth cursor movement, clicks, drag-and-drop,
-scrolling, and pause/resume control.
+Windows Hand Gesture Mouse Controller
+-------------------------------------
+Controls your Windows 10 / 11 cursor using hand gestures through your built-in
+webcam with Python 3, OpenCV, MediaPipe Hands, and native Windows SendInput / PyAutoGUI.
 
-Supports two target modes:
-  1. "local"      -> Controls the computer running this script (macOS via Quartz/PyAutoGUI, or Windows).
-  2. "remote_mac" -> Runs on your Windows PC webcam and streams low-latency mouse events
-                     over Wi-Fi to `mac_receiver.py` running on your Mac.
+Gestures:
+  - Move index finger         -> Move cursor smoothly
+  - Quick pinch (thumb+index) -> Left click (with cooldown)
+  - Pinch & hold (thumb+index)-> Click & drag; release to drop
+  - Pinch (thumb+middle)      -> Right click
+  - Two fingers up, move Y    -> Vertical scroll
+  - Closed fist (hold)        -> Pause / resume tracking
+  - Press Q                   -> Quit
 """
 
 from __future__ import annotations
 
-import json
+import ctypes
 import math
 import platform
-import socket
 import sys
 import time
 from typing import Optional, Tuple
@@ -25,77 +27,46 @@ import cv2
 import mediapipe as mp
 import pyautogui
 
-# Optional native macOS Quartz backend for lower-latency local mouse events
-IS_MACOS = platform.system() == "Darwin"
-QUARTZ_AVAILABLE = False
-if IS_MACOS:
-    try:
-        from Quartz.CoreGraphics import (  # type: ignore
-            CGEventCreateMouseEvent,
-            CGEventCreateScrollWheelEvent,
-            CGEventPost,
-            kCGEventLeftMouseDown,
-            kCGEventLeftMouseDragged,
-            kCGEventLeftMouseUp,
-            kCGEventMouseMoved,
-            kCGEventRightMouseDown,
-            kCGEventRightMouseUp,
-            kCGHIDEventTap,
-            kCGMouseButtonLeft,
-            kCGMouseButtonRight,
-            kCGScrollEventUnitPixel,
-        )
-
-        QUARTZ_AVAILABLE = True
-    except Exception:
-        QUARTZ_AVAILABLE = False
-
 
 # ==============================================================================
-# CONFIG — Tweak sensitivity, smoothing, pinch thresholds, and mode here
+# CONFIG — Tweak sensitivity, smoothing, pinch distance, and camera here
 # ==============================================================================
 CONFIG = {
-    # Target Mode:
-    #   "remote_mac" -> Run on Windows webcam, control Mac running mac_receiver.py
-    #   "local"      -> Control this computer directly (Mac or Windows)
-    "TARGET_MODE": "local",
-    "REMOTE_MAC_HOST": "192.168.1.50",  # Your Mac's local IP address (for remote_mac mode)
-    "REMOTE_MAC_PORT": 5055,            # UDP port matching mac_receiver.py
-
     # Camera & Preview Window
-    "CAMERA_INDEX": 0,                  # 0 = built-in webcam
+    "CAMERA_INDEX": 0,                  # 0 = built-in laptop webcam
     "CAMERA_WIDTH": 1280,
     "CAMERA_HEIGHT": 720,
+    "USE_DSHOW_ON_WINDOWS": True,       # Opens Windows built-in webcams faster via DirectShow
     "MIRROR_CAMERA": True,              # True = mirror horizontally so motion feels natural
     "SHOW_PREVIEW": True,               # Show small OpenCV preview window
-    "PREVIEW_WIDTH": 520,               # Width of preview window in pixels (keeps it compact)
-    "PREVIEW_TITLE": "Gesture Mouse Control (Press Q to Quit)",
+    "PREVIEW_WIDTH": 520,               # Width of preview window in pixels
+    "PREVIEW_TITLE": "Windows Gesture Mouse (Press Q to Quit)",
 
-    # Active Comfort Zone (center area of camera mapped to full screen)
-    # Increase margins to cover the full screen with smaller hand movements.
+    # Active Comfort Zone (center area of camera mapped to full Windows screen)
+    # Increase margins to reach every corner without stretching your arm.
     "FRAME_MARGIN_X": 0.22,             # 22% inset on left & right edges
     "FRAME_MARGIN_Y_TOP": 0.16,         # 16% inset from top
     "FRAME_MARGIN_Y_BOTTOM": 0.28,      # 28% inset from bottom (comfortable resting height)
 
     # Cursor Smoothing & Sensitivity
-    "SENSITIVITY": 1.08,                # > 1.0 makes cursor reach corners faster; 1.0 = exact ROI map
-    "SMOOTHING_MIN": 0.18,              # Heavy smoothing when hand is slow/still (reduces jitter)
-    "SMOOTHING_MAX": 0.58,              # Lighter smoothing during fast flicks (reduces lag)
+    "SENSITIVITY": 1.08,                # > 1.0 reaches edges faster; 1.0 = exact ROI mapping
+    "SMOOTHING_MIN": 0.18,              # Heavy smoothing when moving slowly (stops jitter)
+    "SMOOTHING_MAX": 0.58,              # Snappier tracking during fast hand sweeps
     "VELOCITY_THRESHOLD": 0.035,        # Normalized speed threshold between slow & fast smoothing
     "CURSOR_DEADZONE_PX": 1.5,          # Ignore micro movements smaller than this many pixels
 
-    # Pinch & Click Detection (ratios relative to palm size so distance from camera scales well)
+    # Pinch & Click Detection (ratios relative to palm size so hand distance scales cleanly)
     "PINCH_THRESHOLD": 0.34,            # Thumb + Index pinch ratio to trigger click/drag
     "PINCH_RELEASE_HYSTERESIS": 1.32,   # Multiplier before releasing a pinch (prevents drop flicker)
     "RIGHT_CLICK_THRESHOLD": 0.34,      # Thumb + Middle pinch ratio for right click
     "PINCH_HOLD_SECONDS": 0.26,         # Hold pinch longer than this to start click-and-drag
-    "CLICK_FREEZE_SECONDS": 0.12,       # Stabilize cursor briefly when pinch begins so clicks stay accurate
+    "CLICK_FREEZE_SECONDS": 0.12,       # Stabilize cursor briefly when pinch starts for accurate clicks
     "CLICK_COOLDOWN_SECONDS": 0.40,     # Minimum time between consecutive clicks
 
     # Scrolling (Index + Middle fingers up)
     "SCROLL_SENSITIVITY": 28.0,         # Higher = faster scrolling
-    "SCROLL_DEADZONE": 0.004,           # Ignore tiny vertical hand tremors while scrolling
-    "NATURAL_SCROLL": True,             # True = macOS natural scroll direction
+    "SCROLL_DEADZONE": 0.004,           # Ignore tiny vertical tremors while holding two fingers
+    "INVERT_SCROLL": False,             # False = standard Windows wheel; True = natural/touchpad style
 
     # Pause / Resume (Closed Fist)
     "FIST_HOLD_SECONDS": 0.55,          # Hold closed fist this long to toggle Pause / Resume
@@ -105,11 +76,25 @@ CONFIG = {
     "MIN_DETECTION_CONFIDENCE": 0.72,
     "MIN_TRACKING_CONFIDENCE": 0.72,
 
-    # Backend Preference (local macOS)
-    "USE_QUARTZ_ON_MAC": True,          # Uses native Quartz CGEvent on macOS if available
+    # Windows Mouse Backend
+    #   True  -> Uses native Win32 user32 mouse_event/SetCursorPos + DPI awareness (fastest)
+    #   False -> Uses PyAutoGUI directly
+    "USE_WIN32_BACKEND": True,
 }
 # ==============================================================================
 
+
+IS_WINDOWS = platform.system() == "Windows"
+
+# Prevent Windows 125%/150%/200% DPI scaling from offsetting cursor coordinates
+if IS_WINDOWS:
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Per-monitor DPI aware
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 
 pyautogui.FAILSAFE = False
 pyautogui.PAUSE = 0
@@ -123,109 +108,52 @@ def clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
-class MouseBackend:
-    """Dispatches mouse actions locally (Quartz / PyAutoGUI) or over UDP to a Mac."""
+class WindowsMouseBackend:
+    """Fast DPI-aware mouse backend for Windows (Win32 API with PyAutoGUI fallback)."""
+
+    MOUSEEVENTF_LEFTDOWN = 0x0002
+    MOUSEEVENTF_LEFTUP = 0x0004
+    MOUSEEVENTF_RIGHTDOWN = 0x0008
+    MOUSEEVENTF_RIGHTUP = 0x0010
+    MOUSEEVENTF_WHEEL = 0x0800
+    WHEEL_DELTA = 120
 
     def __init__(self, config: dict):
-        self.config = config
-        self.target_mode = config["TARGET_MODE"]
-        self.use_quartz = (
-            self.target_mode == "local"
-            and IS_MACOS
-            and QUARTZ_AVAILABLE
-            and config["USE_QUARTZ_ON_MAC"]
-        )
-        self.sock: Optional[socket.socket] = None
-        self.remote_addr = (config["REMOTE_MAC_HOST"], int(config["REMOTE_MAC_PORT"]))
-
-        if self.target_mode == "remote_mac":
-            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            # Default fallback dimensions until Mac receiver responds or standard 1440x900 logical
-            self.screen_w, self.screen_h = 1440, 900
-            self._query_remote_screen_size()
+        self.cfg = config
+        self.use_win32 = IS_WINDOWS and bool(config["USE_WIN32_BACKEND"])
+        if self.use_win32:
+            self.user32 = ctypes.windll.user32
+            self.screen_w = int(self.user32.GetSystemMetrics(0))
+            self.screen_h = int(self.user32.GetSystemMetrics(1))
         else:
+            self.user32 = None
             self.screen_w, self.screen_h = pyautogui.size()
 
         self.is_dragging = False
         self.current_x = self.screen_w / 2
         self.current_y = self.screen_h / 2
 
-    def _query_remote_screen_size(self) -> None:
-        if not self.sock:
-            return
-        try:
-            self.sock.settimeout(0.35)
-            self.sock.sendto(json.dumps({"type": "hello"}).encode("utf-8"), self.remote_addr)
-            data, _ = self.sock.recvfrom(1024)
-            payload = json.loads(data.decode("utf-8"))
-            if "screen_w" in payload and "screen_h" in payload:
-                self.screen_w = int(payload["screen_w"])
-                self.screen_h = int(payload["screen_h"])
-                print(f"Connected to Mac receiver ({self.screen_w}x{self.screen_h})")
-        except Exception:
-            print(
-                f"Streaming to {self.remote_addr[0]}:{self.remote_addr[1]} "
-                "(start mac_receiver.py on your Mac to receive events)."
-            )
-        finally:
-            self.sock.settimeout(None)
-
-    def _send_remote(self, event: dict) -> None:
-        if self.sock:
-            try:
-                self.sock.sendto(json.dumps(event).encode("utf-8"), self.remote_addr)
-            except OSError:
-                pass
-
     def move(self, x: float, y: float) -> None:
-        x = clamp(x, 1, self.screen_w - 2)
-        y = clamp(y, 1, self.screen_h - 2)
-        self.current_x, self.current_y = x, y
+        ix = int(clamp(x, 0, self.screen_w - 1))
+        iy = int(clamp(y, 0, self.screen_h - 1))
+        self.current_x, self.current_y = ix, iy
 
-        if self.target_mode == "remote_mac":
-            # Send normalized coordinates so resolution differences stay exact
-            self._send_remote(
-                {
-                    "type": "move",
-                    "nx": round(x / self.screen_w, 5),
-                    "ny": round(y / self.screen_h, 5),
-                    "dragging": self.is_dragging,
-                }
-            )
-            return
-
-        if self.use_quartz:
-            ev_type = kCGEventLeftMouseDragged if self.is_dragging else kCGEventMouseMoved
-            ev = CGEventCreateMouseEvent(None, ev_type, (x, y), kCGMouseButtonLeft)
-            CGEventPost(kCGHIDEventTap, ev)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.SetCursorPos(ix, iy)
         else:
-            pyautogui.moveTo(int(x), int(y), _pause=False)
+            pyautogui.moveTo(ix, iy, _pause=False)
 
     def left_click(self) -> None:
-        if self.target_mode == "remote_mac":
-            self._send_remote({"type": "left_click"})
-            return
-
-        if self.use_quartz:
-            pos = (self.current_x, self.current_y)
-            down = CGEventCreateMouseEvent(None, kCGEventLeftMouseDown, pos, kCGMouseButtonLeft)
-            up = CGEventCreateMouseEvent(None, kCGEventLeftMouseUp, pos, kCGMouseButtonLeft)
-            CGEventPost(kCGHIDEventTap, down)
-            CGEventPost(kCGHIDEventTap, up)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.mouse_event(self.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+            self.user32.mouse_event(self.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
         else:
             pyautogui.click(button="left", _pause=False)
 
     def right_click(self) -> None:
-        if self.target_mode == "remote_mac":
-            self._send_remote({"type": "right_click"})
-            return
-
-        if self.use_quartz:
-            pos = (self.current_x, self.current_y)
-            down = CGEventCreateMouseEvent(None, kCGEventRightMouseDown, pos, kCGMouseButtonRight)
-            up = CGEventCreateMouseEvent(None, kCGEventRightMouseUp, pos, kCGMouseButtonRight)
-            CGEventPost(kCGHIDEventTap, down)
-            CGEventPost(kCGHIDEventTap, up)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.mouse_event(self.MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0)
+            self.user32.mouse_event(self.MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
         else:
             pyautogui.click(button="right", _pause=False)
 
@@ -233,15 +161,8 @@ class MouseBackend:
         if self.is_dragging:
             return
         self.is_dragging = True
-
-        if self.target_mode == "remote_mac":
-            self._send_remote({"type": "drag_start"})
-            return
-
-        if self.use_quartz:
-            pos = (self.current_x, self.current_y)
-            down = CGEventCreateMouseEvent(None, kCGEventLeftMouseDown, pos, kCGMouseButtonLeft)
-            CGEventPost(kCGHIDEventTap, down)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.mouse_event(self.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
         else:
             pyautogui.mouseDown(button="left", _pause=False)
 
@@ -249,43 +170,28 @@ class MouseBackend:
         if not self.is_dragging:
             return
         self.is_dragging = False
-
-        if self.target_mode == "remote_mac":
-            self._send_remote({"type": "drag_end"})
-            return
-
-        if self.use_quartz:
-            pos = (self.current_x, self.current_y)
-            up = CGEventCreateMouseEvent(None, kCGEventLeftMouseUp, pos, kCGMouseButtonLeft)
-            CGEventPost(kCGHIDEventTap, up)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.mouse_event(self.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
         else:
             pyautogui.mouseUp(button="left", _pause=False)
 
-    def scroll(self, amount: int) -> None:
-        if amount == 0:
+    def scroll(self, clicks: int) -> None:
+        if clicks == 0:
             return
-
-        if self.target_mode == "remote_mac":
-            self._send_remote({"type": "scroll", "amount": int(amount)})
-            return
-
-        if self.use_quartz:
-            ev = CGEventCreateScrollWheelEvent(None, kCGScrollEventUnitPixel, 1, int(amount * 8))
-            CGEventPost(kCGHIDEventTap, ev)
+        if self.use_win32 and self.user32 is not None:
+            self.user32.mouse_event(self.MOUSEEVENTF_WHEEL, 0, 0, int(clicks * 40), 0)
         else:
-            pyautogui.scroll(int(amount), _pause=False)
+            pyautogui.scroll(int(clicks), _pause=False)
 
     def close(self) -> None:
         if self.is_dragging:
             self.end_drag()
-        if self.sock:
-            self.sock.close()
 
 
 class GestureController:
-    """Classifies MediaPipe hand landmarks into smooth desktop mouse gestures."""
+    """Classifies MediaPipe hand landmarks into smooth Windows mouse actions."""
 
-    def __init__(self, config: dict, mouse: MouseBackend):
+    def __init__(self, config: dict, mouse: WindowsMouseBackend):
         self.cfg = config
         self.mouse = mouse
 
@@ -330,11 +236,9 @@ class GestureController:
         my_top = self.cfg["FRAME_MARGIN_Y_TOP"]
         my_bot = self.cfg["FRAME_MARGIN_Y_BOTTOM"]
 
-        # Map comfortable center region [mx, 1 - mx] -> [0, 1]
         rx = (norm_x - mx) / max(0.05, 1.0 - 2.0 * mx)
         ry = (norm_y - my_top) / max(0.05, 1.0 - my_top - my_bot)
 
-        # Apply sensitivity centered at 0.5
         sens = self.cfg["SENSITIVITY"]
         rx = 0.5 + (rx - 0.5) * sens
         ry = 0.5 + (ry - 0.5) * sens
@@ -353,12 +257,16 @@ class GestureController:
             self.mouse.move(self.smooth_x, self.smooth_y)
             return
 
-        # Adaptive EMA smoothing: steadier at low speed, responsive on fast sweeps
-        speed = math.hypot(norm_x - (self.prev_raw_x or norm_x), norm_y - (self.prev_raw_y or norm_y))
+        speed = math.hypot(
+            norm_x - (self.prev_raw_x or norm_x),
+            norm_y - (self.prev_raw_y or norm_y),
+        )
         self.prev_raw_x, self.prev_raw_y = norm_x, norm_y
 
         t = clamp(speed / max(1e-5, self.cfg["VELOCITY_THRESHOLD"]), 0.0, 1.0)
-        alpha = self.cfg["SMOOTHING_MIN"] + t * (self.cfg["SMOOTHING_MAX"] - self.cfg["SMOOTHING_MIN"])
+        alpha = self.cfg["SMOOTHING_MIN"] + t * (
+            self.cfg["SMOOTHING_MAX"] - self.cfg["SMOOTHING_MIN"]
+        )
 
         next_x = self.smooth_x + alpha * (target_x - self.smooth_x)
         next_y = self.smooth_y + alpha * (target_y - self.smooth_y)
@@ -384,7 +292,6 @@ class GestureController:
         ring_curled = self._is_finger_curled(lm, 16, 14)
         pinky_curled = self._is_finger_curled(lm, 20, 18)
 
-        # Normalized pinch distances
         thumb_index_ratio = dist_2d(lm[4], lm[8]) / palm_size
         thumb_middle_ratio = dist_2d(lm[4], lm[12]) / palm_size
         thumb_tucked = dist_2d(lm[4], lm[5]) / palm_size < 0.72
@@ -427,7 +334,6 @@ class GestureController:
             self.left_pinch_start = now
             self.prev_scroll_y = None
         elif self.left_pinching and thumb_index_ratio > pinch_exit:
-            # Released pinch
             held_duration = now - self.left_pinch_start
             if self.mouse.is_dragging:
                 self.mouse.end_drag()
@@ -447,13 +353,11 @@ class GestureController:
             if held_duration >= self.cfg["PINCH_HOLD_SECONDS"]:
                 if not self.mouse.is_dragging:
                     self.mouse.start_drag()
-                # Track midpoint between thumb and index smoothly while dragging
                 mid_x = (lm[4].x + lm[8].x) * 0.5
                 mid_y = (lm[4].y + lm[8].y) * 0.5
                 self._update_cursor(mid_x, mid_y)
                 self.gesture_label = "Dragging (Release to Drop)"
             else:
-                # Stabilize cursor during initial pinch window so clicks don't drift
                 if held_duration > self.cfg["CLICK_FREEZE_SECONDS"]:
                     self._update_cursor(lm[8].x, lm[8].y)
                 self.gesture_label = "Pinch (Hold to Drag)"
@@ -484,7 +388,7 @@ class GestureController:
             if self.prev_scroll_y is not None:
                 dy = scroll_y - self.prev_scroll_y
                 if abs(dy) > self.cfg["SCROLL_DEADZONE"]:
-                    direction = -1 if self.cfg["NATURAL_SCROLL"] else 1
+                    direction = 1 if self.cfg["INVERT_SCROLL"] else -1
                     steps = int(dy * 100 * self.cfg["SCROLL_SENSITIVITY"] * 0.12 * direction)
                     if steps != 0:
                         self.mouse.scroll(steps)
@@ -504,10 +408,19 @@ class GestureController:
         return self.gesture_label
 
 
+def open_windows_webcam(config: dict) -> cv2.VideoCapture:
+    idx = int(config["CAMERA_INDEX"])
+    if IS_WINDOWS and config["USE_DSHOW_ON_WINDOWS"]:
+        cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+        if cap.isOpened():
+            return cap
+        cap.release()
+    return cv2.VideoCapture(idx)
+
+
 def draw_preview_overlay(frame, gesture_name: str, paused: bool, cfg: dict) -> None:
     h, w, _ = frame.shape
 
-    # Draw active comfort zone rectangle
     x1 = int(cfg["FRAME_MARGIN_X"] * w)
     x2 = int((1.0 - cfg["FRAME_MARGIN_X"]) * w)
     y1 = int(cfg["FRAME_MARGIN_Y_TOP"] * h)
@@ -516,20 +429,35 @@ def draw_preview_overlay(frame, gesture_name: str, paused: bool, cfg: dict) -> N
     box_color = (90, 90, 95) if paused else (235, 165, 65)
     cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, 2)
 
-    # Top banner with current gesture label
-    banner_color = (30, 30, 36) if not paused else (45, 32, 32)
+    banner_color = (26, 26, 32) if not paused else (48, 30, 32)
     cv2.rectangle(frame, (0, 0), (w, 46), banner_color, -1)
 
-    status_text = f"Gesture: {gesture_name}"
-    mode_tag = "MAC REMOTE" if cfg["TARGET_MODE"] == "remote_mac" else "LOCAL"
-    cv2.putText(frame, status_text, (14, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (245, 245, 245), 2, cv2.LINE_AA)
-    cv2.putText(frame, f"[{mode_tag}] Q: Quit", (w - 235, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (185, 190, 200), 1, cv2.LINE_AA)
+    cv2.putText(
+        frame,
+        f"Gesture: {gesture_name}",
+        (14, 30),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.72,
+        (245, 245, 245),
+        2,
+        cv2.LINE_AA,
+    )
+    cv2.putText(
+        frame,
+        "Q: Quit",
+        (w - 110, 30),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.58,
+        (185, 190, 200),
+        1,
+        cv2.LINE_AA,
+    )
 
 
 def main() -> None:
-    cap = cv2.VideoCapture(CONFIG["CAMERA_INDEX"])
+    cap = open_windows_webcam(CONFIG)
     if not cap.isOpened():
-        print("Error: Could not open webcam. Check camera permissions and CAMERA_INDEX in CONFIG.")
+        print("Error: Could not open webcam. Check Windows Camera Privacy settings and CAMERA_INDEX in CONFIG.")
         sys.exit(1)
 
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, CONFIG["CAMERA_WIDTH"])
@@ -547,10 +475,10 @@ def main() -> None:
         min_tracking_confidence=CONFIG["MIN_TRACKING_CONFIDENCE"],
     )
 
-    mouse = MouseBackend(CONFIG)
+    mouse = WindowsMouseBackend(CONFIG)
     controller = GestureController(CONFIG, mouse)
 
-    print("Hand Gesture Controller running. Press 'Q' in the preview window to quit.")
+    print(f"Windows Gesture Mouse running ({mouse.screen_w}x{mouse.screen_h}). Press 'Q' to quit.")
 
     try:
         while True:

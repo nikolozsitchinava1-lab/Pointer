@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Check, Copy, Download, FileCode2, Terminal } from 'lucide-react';
-import { GestureConfig } from '../types/gesture';
 import { triggerFileDownload } from '../utils/zip';
 
 export interface ProjectFile {
-  id: 'gesture_control.py' | 'mac_receiver.py' | 'requirements.txt' | 'README.md';
+  id:
+    | 'gesture_control.py'
+    | 'requirements.txt'
+    | 'run_windows.bat'
+    | 'build_exe.bat'
+    | 'README.md';
   label: string;
   description: string;
   content: string;
@@ -94,147 +98,77 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ files }) => {
 };
 
 interface SetupGuideProps {
-  config: GestureConfig;
   onDownloadZip: () => void;
 }
 
-export const SetupGuide: React.FC<SetupGuideProps> = ({ config, onDownloadZip }) => {
-  const [osTab, setOsTab] = useState<'windows_to_mac' | 'mac_local'>(
-    config.TARGET_MODE === 'remote_mac' ? 'windows_to_mac' : 'mac_local'
-  );
-
+export const SetupGuide: React.FC<SetupGuideProps> = ({ onDownloadZip }) => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-slate-900">
-            Setup & Run Instructions
+            Windows 10 / 11 Setup &amp; Run Instructions
           </h2>
           <p className="text-sm text-slate-600 max-w-2xl">
-            Download the project archive containing your customized <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">gesture_control.py</code>,{' '}
-            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">mac_receiver.py</code>, and{' '}
-            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">requirements.txt</code>.
+            Download the ZIP archive containing your customized <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">gesture_control.py</code>,{' '}
+            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">requirements.txt</code>,{' '}
+            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">run_windows.bat</code>, and{' '}
+            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">build_exe.bat</code>.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setOsTab('windows_to_mac')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                osTab === 'windows_to_mac'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Windows PC → Mac
-            </button>
-            <button
-              type="button"
-              onClick={() => setOsTab('mac_local')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                osTab === 'mac_local'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Direct on Mac
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={onDownloadZip}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Download ZIP</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onDownloadZip}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Download Windows ZIP</span>
+        </button>
       </div>
 
-      {osTab === 'windows_to_mac' ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Terminal className="h-4 w-4 text-slate-500" />
-              <span>01. Start the Mac Receiver</span>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              On your Mac, install PyAutoGUI and native Quartz bindings, then start the lightweight UDP listener. It prints your Mac&apos;s local IP address automatically.
-            </p>
-            <pre className="rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-slate-100 overflow-x-auto">
-{`python3 -m venv venv
-source venv/bin/activate
-pip install pyautogui pyobjc-framework-Quartz
-python mac_receiver.py`}
-            </pre>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              macOS permission required: System Settings → Privacy &amp; Security → Accessibility → enable Terminal (or iTerm / VS Code).
-            </p>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Terminal className="h-4 w-4 text-slate-500" />
+            <span>01. Quick Launch or PowerShell Setup</span>
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Terminal className="h-4 w-4 text-slate-500" />
-              <span>02. Run the Webcam App on Windows</span>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              On your Windows laptop (Python 3.9–3.12), set <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">TARGET_MODE = &quot;remote_mac&quot;</code> and your Mac&apos;s IP in the Config panel, then launch:
-            </p>
-            <pre className="rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-slate-100 overflow-x-auto">
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Extract the ZIP folder and double-click <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">run_windows.bat</code>, or run these commands in PowerShell (requires Python 3.9–3.12 with PATH enabled):
+          </p>
+          <pre className="rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-slate-100 overflow-x-auto">
 {`py -3.11 -m venv venv
 .\\venv\\Scripts\\activate
 pip install -r requirements.txt
 python gesture_control.py`}
-            </pre>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Optional Windows <code className="font-mono">.exe</code> build: run{' '}
-              <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">
-                pip install pyinstaller &amp;&amp; pyinstaller --onefile gesture_control.py
-              </code>
-              .
-            </p>
-          </div>
+          </pre>
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Ensure webcam access is enabled in Windows Settings → Privacy &amp; security → Camera. Focus the OpenCV preview window and press <code className="font-mono">Q</code> to quit.
+          </p>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Terminal className="h-4 w-4 text-slate-500" />
-              <span>01. Install Dependencies on macOS</span>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Requires Python 3.9–3.12 for prebuilt MediaPipe wheels. Includes OpenCV, MediaPipe Hands, PyAutoGUI, and Quartz CoreGraphics acceleration.
-            </p>
-            <pre className="rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-slate-100 overflow-x-auto">
-{`python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python gesture_control.py`}
-            </pre>
-          </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Terminal className="h-4 w-4 text-slate-500" />
-              <span>02. Grant macOS Permissions</span>
-            </div>
-            <ul className="space-y-2.5 text-sm text-slate-600 leading-relaxed">
-              <li>
-                <strong className="font-medium text-slate-900">Camera access:</strong> Open System Settings → Privacy &amp; Security → Camera and enable your terminal app.
-              </li>
-              <li>
-                <strong className="font-medium text-slate-900">Accessibility access:</strong> Open System Settings → Privacy &amp; Security → Accessibility and enable your terminal app so Quartz/PyAutoGUI can move and click the cursor.
-              </li>
-              <li>
-                <strong className="font-medium text-slate-900">Quit shortcut:</strong> Focus the OpenCV preview window and press <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">Q</code> at any time.
-              </li>
-            </ul>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Terminal className="h-4 w-4 text-slate-500" />
+            <span>02. Package as a Standalone Windows .exe</span>
           </div>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            To run without opening PowerShell every time, double-click <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">build_exe.bat</code> or compile with PyInstaller:
+          </p>
+          <pre className="rounded-lg bg-slate-950 p-3.5 font-mono text-xs text-slate-100 overflow-x-auto">
+{`pip install pyinstaller
+pyinstaller --onefile --clean --name GestureMouseControl gesture_control.py`}
+          </pre>
+          <ul className="space-y-2 text-xs text-slate-600 leading-relaxed">
+            <li>
+              <strong className="font-medium text-slate-900">High-DPI Support:</strong> Automatically enables Per-Monitor DPI awareness so display scaling (125%–200%) never offsets your cursor.
+            </li>
+            <li>
+              <strong className="font-medium text-slate-900">DirectShow Camera:</strong> Uses <code className="font-mono">cv2.CAP_DSHOW</code> so built-in Windows laptop cameras initialize immediately.
+            </li>
+          </ul>
         </div>
-      )}
+      </div>
     </div>
   );
 };

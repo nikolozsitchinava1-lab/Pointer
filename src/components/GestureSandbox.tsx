@@ -15,10 +15,6 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-/**
- * Generates 21 MediaPipe-style normalized hand landmarks centered around an anchor
- * so the simulated OpenCV preview accurately visualizes each gesture pose.
- */
 function buildSimulatedLandmarks(
   anchorX: number,
   anchorY: number,
@@ -35,7 +31,6 @@ function buildSimulatedLandmarks(
 
   const scrollDy = isScroll ? Math.sin(scrollOffset * 0.25) * 0.02 : 0;
 
-  // Base knuckle (MCP) positions
   const thumbCmc = { x: wrist.x - 0.16 * scale, y: wrist.y - 0.14 * scale };
   const thumbMcp = { x: wrist.x - 0.28 * scale, y: wrist.y - 0.34 * scale };
   const indexMcp = { x: wrist.x - 0.14 * scale, y: wrist.y - 0.62 * scale };
@@ -43,7 +38,6 @@ function buildSimulatedLandmarks(
   const ringMcp = { x: wrist.x + 0.15 * scale, y: wrist.y - 0.61 * scale };
   const pinkyMcp = { x: wrist.x + 0.28 * scale, y: wrist.y - 0.53 * scale };
 
-  // Index tip sits at anchorX, anchorY when pointing
   const indexTip = isFist
     ? { x: indexMcp.x + 0.02 * scale, y: indexMcp.y + 0.16 * scale }
     : isLeftPinch
@@ -59,7 +53,6 @@ function buildSimulatedLandmarks(
     y: indexMcp.y + (indexTip.y - indexMcp.y) * 0.78,
   };
 
-  // Middle finger
   const middleUp = isScroll;
   const middleTip = isFist
     ? { x: middleMcp.x, y: middleMcp.y + 0.18 * scale }
@@ -78,7 +71,6 @@ function buildSimulatedLandmarks(
     y: middleMcp.y + (middleTip.y - middleMcp.y) * 0.76,
   };
 
-  // Ring & Pinky (curled in all mouse poses)
   const ringPip = { x: ringMcp.x + 0.01 * scale, y: ringMcp.y + 0.04 * scale };
   const ringDip = { x: ringMcp.x + 0.01 * scale, y: ringMcp.y + 0.12 * scale };
   const ringTip = { x: ringMcp.x, y: ringMcp.y + 0.18 * scale };
@@ -87,7 +79,6 @@ function buildSimulatedLandmarks(
   const pinkyDip = { x: pinkyMcp.x - 0.01 * scale, y: pinkyMcp.y + 0.11 * scale };
   const pinkyTip = { x: pinkyMcp.x - 0.02 * scale, y: pinkyMcp.y + 0.16 * scale };
 
-  // Thumb
   const thumbTip = isLeftPinch
     ? { x: indexTip.x - 0.008, y: indexTip.y + 0.006 }
     : isRightPinch
@@ -136,18 +127,18 @@ const HAND_CONNECTIONS: Array<[number, number]> = [
 ];
 
 const SCROLL_ITEMS = [
-  'Finder — Macintosh HD',
-  'System Settings — Privacy & Accessibility',
-  'Terminal — mac_receiver.py',
-  'Safari — Release Notes',
-  'Notes — Gesture Calibration',
-  'Activity Monitor — CPU & GPU',
+  'File Explorer — Local Disk (C:)',
+  'Windows Settings — Privacy & security',
+  'PowerShell — gesture_control.py',
+  'Microsoft Edge — Release Notes',
+  'Notepad — Gesture Calibration',
+  'Task Manager — Performance',
   'Photos — Camera Roll',
-  'Music — Studio Mix',
-  'Calendar — Engineering Sync',
-  'Mail — Inbox (3)',
-  'Preview — Architecture Diagram',
-  'Xcode — CoreGraphics Test',
+  'Spotify — Focus Playlist',
+  'Windows Terminal — Python 3.11',
+  'Outlook — Inbox (3)',
+  'VS Code — AirPointer Workspace',
+  'Device Manager — Integrated Webcam',
 ];
 
 export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
@@ -156,15 +147,12 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
   const [webcamActive, setWebcamActive] = useState(false);
   const [webcamError, setWebcamError] = useState<string | null>(null);
 
-  // Raw hand coordinates in camera frame [0..1]
   const [rawHand, setRawHand] = useState<Point2D>({ x: 0.5, y: 0.45 });
-  // Smoothed cursor coordinates in target screen [0..1]
   const [cursorPos, setCursorPos] = useState<Point2D>({ x: 0.5, y: 0.5 });
 
-  // Interactive Mac desktop sandbox state
   const [clickCount, setClickCount] = useState(0);
   const [lastEventLabel, setLastEventLabel] = useState('Ready — move pointer over camera frame');
-  const [cardPos, setCardPos] = useState<Point2D>({ x: 52, y: 48 });
+  const [cardPos, setCardPos] = useState<Point2D>({ x: 52, y: 42 });
   const [isDraggingCard, setIsDraggingCard] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState<Point2D | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -179,7 +167,6 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
   const dragOffsetRef = useRef<Point2D>({ x: 0, y: 0 });
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Stop webcam stream on unmount
   useEffect(() => {
     return () => {
       if (streamRef.current) {
@@ -219,7 +206,6 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
     }
   };
 
-  // Run adaptive smoothing loop matching Python's GestureController._update_cursor
   useEffect(() => {
     let rafId = 0;
 
@@ -258,7 +244,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
         if (isDraggingCard) {
           setCardPos({
             x: clamp(smoothRef.current.x * 100 - dragOffsetRef.current.x, 4, 62),
-            y: clamp(smoothRef.current.y * 100 - dragOffsetRef.current.y, 12, 70),
+            y: clamp(smoothRef.current.y * 100 - dragOffsetRef.current.y, 10, 68),
           });
         }
       }
@@ -281,7 +267,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
     setTimeout(() => setCooldownActive(false), config.CLICK_COOLDOWN_SECONDS * 1000);
     setContextMenuOpen(null);
     setClickCount((c) => c + 1);
-    setLastEventLabel(`Left Click at (${Math.round(cx * 1440)}, ${Math.round(cy * 900)})`);
+    setLastEventLabel(`Left Click at (${Math.round(cx * 1920)}, ${Math.round(cy * 1080)})`);
   };
 
   const fireRightClick = (cx: number, cy: number) => {
@@ -293,9 +279,9 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
     setTimeout(() => setCooldownActive(false), config.CLICK_COOLDOWN_SECONDS * 1000);
     setContextMenuOpen({
       x: clamp(cx * 100, 8, 66),
-      y: clamp(cy * 100, 14, 64),
+      y: clamp(cy * 100, 12, 62),
     });
-    setLastEventLabel(`Right Click context menu opened`);
+    setLastEventLabel('Right Click context menu opened');
   };
 
   const handleSelectGesture = (gesture: GestureKind) => {
@@ -344,7 +330,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
     if (activeGesture === 'scroll' && !paused) {
       const dy = ny - rawHand.y;
       if (Math.abs(dy) > 0.004) {
-        const dir = config.NATURAL_SCROLL ? -1 : 1;
+        const dir = config.INVERT_SCROLL ? 1 : -1;
         const deltaPx = dy * config.SCROLL_SENSITIVITY * 14 * dir;
         setScrollTop((prev) => {
           const next = clamp(prev + deltaPx, 0, 260);
@@ -458,7 +444,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
         </div>
       )}
 
-      {/* Main Split: Camera Tracking Preview + Simulated Mac Desktop */}
+      {/* Main Split: Camera Tracking Preview + Simulated Windows Desktop */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-stretch">
         {/* Left: OpenCV Preview Window Simulation */}
         <div className="flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -481,7 +467,6 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
             onContextMenu={(e) => e.preventDefault()}
             className="relative aspect-[16/10] w-full select-none overflow-hidden bg-slate-900 cursor-crosshair"
           >
-            {/* Optional live webcam feed */}
             <video
               ref={videoRef}
               autoPlay
@@ -492,7 +477,6 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
               } ${config.MIRROR_CAMERA ? '-scale-x-100' : ''}`}
             />
 
-            {/* Subtle calibration grid */}
             <div
               className="absolute inset-0 opacity-20 pointer-events-none"
               style={{
@@ -502,17 +486,15 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
               }}
             />
 
-            {/* OpenCV Top Banner */}
             <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-slate-950/80 px-3.5 py-2 text-xs text-slate-100 backdrop-blur-xs">
               <span className="font-medium truncate">
                 Gesture: {paused ? 'Paused (Make Fist to Resume)' : currentGestureSpec.name}
               </span>
               <span className="font-mono text-[11px] text-slate-400 shrink-0">
-                [{config.TARGET_MODE === 'remote_mac' ? 'MAC REMOTE' : 'LOCAL'}] Q: Quit
+                Q: Quit
               </span>
             </div>
 
-            {/* Active Comfort Zone ROI Box */}
             <div
               className={`absolute border-2 transition-colors pointer-events-none ${
                 paused
@@ -531,7 +513,6 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
               </span>
             </div>
 
-            {/* 21-Landmark Hand Skeleton SVG */}
             <svg
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
@@ -580,18 +561,18 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
           </div>
         </div>
 
-        {/* Right: Simulated Mac Target Desktop */}
+        {/* Right: Simulated Windows Desktop Target */}
         <div className="flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 bg-slate-50">
             <div className="flex items-center gap-2 text-xs text-slate-600">
-              <span className="font-medium text-slate-900">Target Mac Screen</span>
+              <span className="font-medium text-slate-900">Windows Desktop Target</span>
               <span aria-hidden="true">·</span>
-              <span>{config.TARGET_MODE === 'remote_mac' ? `UDP -> ${config.REMOTE_MAC_HOST}` : 'Local Quartz / PyAutoGUI'}</span>
+              <span>{config.USE_WIN32_BACKEND ? 'Win32 DPI-Aware' : 'PyAutoGUI'}</span>
             </div>
             <button
               type="button"
               onClick={() => {
-                setCardPos({ x: 52, y: 48 });
+                setCardPos({ x: 52, y: 42 });
                 setClickCount(0);
                 setContextMenuOpen(null);
                 setScrollTop(0);
@@ -604,22 +585,9 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
             </button>
           </div>
 
-          <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 select-none">
-            {/* Simulated macOS Menu Bar */}
-            <div className="flex items-center justify-between bg-white/90 border-b border-slate-200 px-3.5 py-1.5 text-[11px] text-slate-700">
-              <div className="flex items-center gap-3 font-medium">
-                <span>Finder</span>
-                <span className="text-slate-400">File</span>
-                <span className="text-slate-400">Edit</span>
-                <span className="text-slate-400">View</span>
-              </div>
-              <span className="font-mono tabular-nums text-slate-500">
-                Cursor {Math.round(cursorPos.x * 1440)}, {Math.round(cursorPos.y * 900)}
-              </span>
-            </div>
-
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 select-none pb-8">
             {/* Click Target Button */}
-            <div className="absolute left-4 top-11 w-[44%] rounded-lg border border-slate-200 bg-white p-3">
+            <div className="absolute left-4 top-4 w-[44%] rounded-lg border border-slate-200 bg-white p-3">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold text-slate-900">Click & Cooldown Test</span>
                 <span className="font-mono text-xs tabular-nums text-slate-500">{clickCount} clicks</span>
@@ -634,7 +602,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
             </div>
 
             {/* Scrollable List Target */}
-            <div className="absolute left-4 bottom-4 top-[148px] w-[44%] rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col">
+            <div className="absolute left-4 bottom-10 top-[118px] w-[44%] rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col">
               <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-[11px] font-medium text-slate-600">
                 <span>Two-Finger Scroll Zone</span>
                 <span className="font-mono tabular-nums text-slate-400">{Math.round(scrollTop)}px</span>
@@ -692,7 +660,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
                   onClick={() => setContextMenuOpen(null)}
                   className="w-full px-3 py-1.5 text-left hover:bg-slate-100 cursor-pointer"
                 >
-                  Get Info
+                  Properties
                 </button>
                 <button
                   type="button"
@@ -704,7 +672,7 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
               </div>
             )}
 
-            {/* Simulated Mac Cursor Pointer */}
+            {/* Simulated Windows Cursor Pointer */}
             <div
               className="pointer-events-none absolute z-30 -translate-x-1 -translate-y-1"
               style={{
@@ -724,7 +692,18 @@ export const GestureSandbox: React.FC<GestureSandboxProps> = ({ config }) => {
               </svg>
             </div>
 
-            {/* Paused Scrim */}
+            {/* Simulated Windows Taskbar */}
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between border-t border-slate-200 bg-white/95 px-3.5 py-1.5 text-[11px] text-slate-700">
+              <div className="flex items-center gap-3 font-medium">
+                <span>Start</span>
+                <span className="text-slate-400">Explorer</span>
+                <span className="text-slate-400">Terminal</span>
+              </div>
+              <span className="font-mono tabular-nums text-slate-500">
+                Cursor {Math.round(cursorPos.x * 1920)}, {Math.round(cursorPos.y * 1080)}
+              </span>
+            </div>
+
             {paused && (
               <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-slate-900/15">
                 <div className="rounded-lg border border-slate-300 bg-white/95 px-4 py-2 text-xs font-medium text-slate-900 shadow-sm">

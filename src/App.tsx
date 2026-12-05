@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import gestureControlTemplate from '../python/gesture_control.py?raw';
-import macReceiverTemplate from '../python/mac_receiver.py?raw';
 import requirementsTemplate from '../python/requirements.txt?raw';
+import runWindowsBatTemplate from '../python/run_windows.bat?raw';
+import buildExeBatTemplate from '../python/build_exe.bat?raw';
 import readmeTemplate from '../python/README.md?raw';
 import { DEFAULT_CONFIG, GestureConfig, GESTURE_SPECS } from './types/gesture';
 import { applyConfigToPython } from './utils/configGenerator';
@@ -27,25 +28,31 @@ export default function App() {
       {
         id: 'gesture_control.py',
         label: 'gesture_control.py',
-        description: 'Main Python 3 webcam + MediaPipe Hands controller with your live CONFIG baked in',
+        description: 'Main Windows Python 3 webcam + MediaPipe Hands mouse controller with your live CONFIG',
         content: customizedGestureScript,
-      },
-      {
-        id: 'mac_receiver.py',
-        label: 'mac_receiver.py',
-        description: 'Lightweight macOS UDP receiver using Quartz / PyAutoGUI for Windows-to-Mac mode',
-        content: macReceiverTemplate,
       },
       {
         id: 'requirements.txt',
         label: 'requirements.txt',
-        description: 'Pinned Python dependencies (opencv-python, mediapipe, pyautogui, pyobjc-framework-Quartz)',
+        description: 'Windows Python dependencies (opencv-python, mediapipe, pyautogui)',
         content: requirementsTemplate,
+      },
+      {
+        id: 'run_windows.bat',
+        label: 'run_windows.bat',
+        description: 'Double-click launcher that creates a venv, installs dependencies, and runs the app',
+        content: runWindowsBatTemplate,
+      },
+      {
+        id: 'build_exe.bat',
+        label: 'build_exe.bat',
+        description: 'Builds a standalone Windows GestureMouseControl.exe via PyInstaller',
+        content: buildExeBatTemplate,
       },
       {
         id: 'README.md',
         label: 'README.md',
-        description: 'Step-by-step setup, macOS permissions, Windows-to-Mac bridge, and .exe build guide',
+        description: 'Windows 10 / 11 setup, webcam permissions, and CONFIG tuning reference',
         content: readmeTemplate,
       },
     ],
@@ -56,7 +63,7 @@ export default function App() {
     const zipBlob = createZipBlob(
       projectFiles.map((f) => ({ name: f.id, content: f.content }))
     );
-    triggerFileDownload('airpointer-gesture-mac.zip', zipBlob);
+    triggerFileDownload('windows-gesture-mouse.zip', zipBlob);
   };
 
   return (
@@ -64,7 +71,6 @@ export default function App() {
       {/* Three-Zone Top Bar Contract */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-8 px-6 py-3.5">
-          {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('sandbox')}
@@ -73,7 +79,6 @@ export default function App() {
             AirPointer Studio
           </button>
 
-          {/* Zone 2: Concise single-line navigation links */}
           <nav className="flex items-center gap-6 text-sm font-medium text-slate-600">
             <button
               type="button"
@@ -106,11 +111,10 @@ export default function App() {
                   : 'border-transparent hover:text-slate-900'
               }`}
             >
-              Setup Guide
+              Windows Setup
             </button>
           </nav>
 
-          {/* Zone 3: 1 primary action */}
           <div className="shrink-0">
             <button
               type="button"
@@ -125,22 +129,21 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-6 space-y-6">
-        {/* Clean Editorial Intro */}
         <section className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
           <div className="space-y-1 max-w-2xl">
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 text-balance">
-              Hand Gesture Mac Controller
+              Windows Hand Gesture Mouse Controller
             </h1>
             <p className="text-sm text-slate-600">
-              Python 3, OpenCV, MediaPipe Hands, and PyAutoGUI / Quartz mouse control. Tune your comfort zone, smoothing, and pinch thresholds here, then download the ready-to-run package.
+              Python 3, OpenCV DirectShow, MediaPipe Hands, and DPI-aware Win32 / PyAutoGUI mouse control for Windows 10 &amp; 11. Tune your comfort zone and smoothing here, then download the Windows package.
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span>Windows 10 / 11</span>
+            <span aria-hidden="true">·</span>
             <span>Python 3.9–3.12</span>
             <span aria-hidden="true">·</span>
-            <span>OpenCV + MediaPipe</span>
-            <span aria-hidden="true">·</span>
-            <span>{config.TARGET_MODE === 'remote_mac' ? 'Windows → Mac Mode' : 'Local Mac / PC Mode'}</span>
+            <span>OpenCV + MediaPipe + PyAutoGUI</span>
           </div>
         </section>
 
@@ -149,7 +152,6 @@ export default function App() {
             <div className="xl:col-span-8 space-y-6">
               <GestureSandbox config={config} />
 
-              {/* Gesture Reference Table */}
               <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                 <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5">
                   <h2 className="text-xs font-semibold text-slate-900">
@@ -162,7 +164,7 @@ export default function App() {
                       <tr className="border-b border-slate-100 text-slate-500">
                         <th className="px-4 py-2.5 font-medium">Gesture</th>
                         <th className="px-4 py-2.5 font-medium">Hand Pose</th>
-                        <th className="px-4 py-2.5 font-medium">Desktop Action</th>
+                        <th className="px-4 py-2.5 font-medium">Windows Mouse Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -189,9 +191,7 @@ export default function App() {
 
         {activeTab === 'source' && <CodeViewer files={projectFiles} />}
 
-        {activeTab === 'setup' && (
-          <SetupGuide config={config} onDownloadZip={handleDownloadZip} />
-        )}
+        {activeTab === 'setup' && <SetupGuide onDownloadZip={handleDownloadZip} />}
       </main>
     </div>
   );
